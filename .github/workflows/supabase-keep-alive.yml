@@ -1,0 +1,32 @@
+name: Supabase keep alive
+
+on:
+  schedule:
+    # Three database requests daily; times are UTC.
+    - cron: "17 0,8,16 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  keep-alive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - name: Make a read-only database request
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${SUPABASE_URL:?Set the SUPABASE_URL GitHub Actions secret.}"
+          : "${SUPABASE_PUBLISHABLE_KEY:?Set the SUPABASE_PUBLISHABLE_KEY GitHub Actions secret.}"
+
+          curl --fail-with-body --silent --show-error \
+            --retry 3 --retry-all-errors --connect-timeout 10 --max-time 30 \
+            --request POST "${SUPABASE_URL%/}/rest/v1/rpc/vault_keep_alive" \
+            --header "apikey: ${SUPABASE_PUBLISHABLE_KEY}" \
+            --header "Authorization: Bearer ${SUPABASE_PUBLISHABLE_KEY}" \
+            --header "Content-Type: application/json" \
+            --data '{}'
